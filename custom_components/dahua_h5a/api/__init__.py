@@ -1,4 +1,4 @@
-"""Open Dahua — Clean-room async Python client for modern Dahua & Imou cameras."""
+"""Open Dahua — Clean-room async Python client and CLI for modern Dahua & Imou cameras."""
 
 from .client import DahuaH5AClient
 from .detection import DETECTION_MODES, DetectionController

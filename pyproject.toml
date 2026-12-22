@@ -36,9 +36,11 @@ dev = [
 [project.scripts]
 odh = "open_dahua.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["open_dahua*"]
+# The library source lives inside the Home Assistant integration, because HACS ships
+# only that folder. It is packaged from there as `open_dahua`.
+[tool.setuptools]
+packages = ["open_dahua"]
+package-dir = { "open_dahua" = "custom_components/dahua_h5a/api" }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

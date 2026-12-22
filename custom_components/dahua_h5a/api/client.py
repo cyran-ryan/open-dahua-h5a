@@ -68,6 +68,7 @@ class DahuaH5AClient:
         self._speak_object_id: int | None = None
         self._speak_service_supported: bool | None = None
         self._ptz_presets_supported: bool | None = None
+        self._ptz_status_supported: bool | None = None
         self._device_type: str | None = None
         self.smart_tracking_supported: bool | None = None
 
@@ -84,6 +85,7 @@ class DahuaH5AClient:
         self._speak_object_id = None
         self._speak_service_supported = None
         self._ptz_presets_supported = None
+        self._ptz_status_supported = None
         self._device_type = None
         self.smart_tracking_supported = None
         return await self.protocol.connect()
@@ -681,9 +683,18 @@ class DahuaH5AClient:
         return obj_id
 
     async def ptz_status(self) -> PtzStatus:
-        """Get current PTZ pan/tilt/zoom coordinates and movement status."""
+        """Get PTZ coordinates and movement status (position is None if unsupported)."""
+        if self._ptz_status_supported is False:
+            return PtzStatus.unknown()
         obj_id = await self._get_ptz_object()
-        resp = await self.rpc("ptz.getStatus", None, object_id=obj_id, raise_on_error=True)
+        try:
+            resp = await self.rpc("ptz.getStatus", None, object_id=obj_id, raise_on_error=True)
+        except DahuaRpcError as err:
+            if not isinstance(err.error, dict) or err.error.get("code") != RPC_INTERFACE_NOT_FOUND:
+                raise
+            self._ptz_status_supported = False
+            return PtzStatus.unknown()
+        self._ptz_status_supported = True
         st = (resp.get("params") or {}).get("status") or {}
         pos = st.get("Postion") or st.get("Position") or [0.0, 0.0, 0.0]
         pan = float(pos[0]) if len(pos) > 0 else 0.0

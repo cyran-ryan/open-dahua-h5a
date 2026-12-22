@@ -34,13 +34,25 @@ class PtzPreset:
 class PtzStatus:
     """Current PTZ pan/tilt/zoom position and movement state."""
 
-    pan: float = 0.0
-    tilt: float = 0.0
-    zoom: float = 0.0
+    # None when the firmware does not implement `ptz.getStatus`.
+    pan: float | None = 0.0
+    tilt: float | None = 0.0
+    zoom: float | None = 0.0
     move_status: str = "Idle"
     pan_tilt_status: str = "Idle"
     action: str = "Unknown"
     preset_id: int = 0
+
+    @staticmethod
+    def unknown() -> PtzStatus:
+        """Return a status for cameras that do not report PTZ position or movement."""
+        return PtzStatus(
+            pan=None,
+            tilt=None,
+            zoom=None,
+            move_status="Unknown",
+            pan_tilt_status="Unknown",
+        )
 
 
 @dataclass(slots=True)

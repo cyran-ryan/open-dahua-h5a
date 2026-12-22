@@ -61,7 +61,7 @@ SENSOR_DESCRIPTIONS: tuple[DahuaH5ASensorDescription, ...] = (
         icon="mdi:pan-horizontal",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda s: round(s.ptz.pan, 1),
+        value_fn=lambda s: None if s.ptz.pan is None else round(s.ptz.pan, 1),
     ),
     DahuaH5ASensorDescription(
         key="ptz_tilt",
@@ -69,7 +69,7 @@ SENSOR_DESCRIPTIONS: tuple[DahuaH5ASensorDescription, ...] = (
         icon="mdi:pan-vertical",
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda s: round(s.ptz.tilt, 1),
+        value_fn=lambda s: None if s.ptz.tilt is None else round(s.ptz.tilt, 1),
     ),
 )
 

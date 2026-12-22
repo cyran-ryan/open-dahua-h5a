@@ -10,8 +10,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
 from open_dahua.cli import _load_dotenv
 from open_dahua import OpenDahuaClient as DahuaH5AClient
 

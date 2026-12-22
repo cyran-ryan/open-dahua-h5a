@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import ast
 import json
+import sys
 from pathlib import Path
+
+import open_dahua
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CC_DIR = REPO_ROOT / "custom_components" / "dahua_h5a"
@@ -98,7 +101,27 @@ def test_all_component_python_files_compile_and_respect_safety_invariants() -> N
     assert "async def async_step_reauth(" in cf_src
     assert "async def async_step_reauth_confirm(" in cf_src
 
-    for shared_name in ("client.py", "detection.py", "exceptions.py", "models.py", "protocol.py"):
-        standalone = (REPO_ROOT / "open_dahua" / shared_name).read_text(encoding="utf-8")
-        bundled = (CC_DIR / "api" / shared_name).read_text(encoding="utf-8")
-        assert standalone == bundled, f"API drift between open_dahua and custom_components in {shared_name}"
+
+def test_library_is_packaged_from_the_integration() -> None:
+    """`open_dahua` must be the integration's own `api` folder, not a second copy."""
+    assert open_dahua.__file__ is not None
+    assert Path(open_dahua.__file__).resolve().parent == CC_DIR / "api"
+
+
+def test_api_imports_work_both_standalone_and_in_home_assistant() -> None:
+    """Allow only stdlib and sibling imports in `api`; `open_dahua` is not installed in HA."""
+    for py_file in (CC_DIR / "api").rglob("*.py"):
+        for node in ast.walk(ast.parse(py_file.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and node.level:
+                assert node.level == 1, f"{py_file.name}:{node.lineno} imports from outside api"
+                continue
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            elif isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            else:
+                continue
+            for name in names:
+                assert name.partition(".")[0] in sys.stdlib_module_names, (
+                    f"{py_file.name}:{node.lineno} imports non-stdlib module {name}"
+                )

@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import copy
 import importlib
-import importlib.util
-from pathlib import Path
-import sys
 from typing import Any
 import pytest
 
+import open_dahua
 from open_dahua import DahuaH5AClient, OpenDahuaClient
 
 
@@ -186,22 +184,10 @@ async def test_client_controls_and_full_state() -> None:
     assert state.storage.used_percent == 91.8
 
 
-@pytest.fixture(params=["standalone", "homeassistant"])
-def camera_api(request: pytest.FixtureRequest) -> Any:
-    """Exercise both shipped clients without importing Home Assistant itself."""
-    if request.param == "standalone":
-        return importlib.import_module("open_dahua")
-    module_name = "_test_dahua_ha_api"
-    if module_name not in sys.modules:
-        api_dir = Path(__file__).resolve().parents[1] / "custom_components" / "dahua_h5a" / "api"
-        spec = importlib.util.spec_from_file_location(
-            module_name, api_dir / "__init__.py", submodule_search_locations=[str(api_dir)]
-        )
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)
-    return sys.modules[module_name]
+@pytest.fixture
+def camera_api() -> Any:
+    """Return the client library shared by the CLI and the Home Assistant integration."""
+    return open_dahua
 
 
 def make_client(camera_api: Any, model: str = "DH-H4A") -> tuple[Any, FakeProtocol]:
@@ -260,7 +246,7 @@ async def test_human_state_respects_disabled_smart_motion(camera_api: Any) -> No
 async def test_missing_optional_rpcs_do_not_block_polling(camera_api: Any, speaker_method: str) -> None:
     client, fake = make_client(camera_api)
     fake.coax_status = {"Speaker": "On", "WhiteLight": "On"}
-    for method in (speaker_method, "ptz.getPresets"):
+    for method in (speaker_method, "ptz.getStatus", "ptz.getPresets"):
         fake.failures[method] = camera_api.DahuaRpcError(
             method, {"code": 268632064, "message": "InterfaceNotFound"}
         )
@@ -271,6 +257,9 @@ async def test_missing_optional_rpcs_do_not_block_polling(camera_api: Any, speak
         assert state.human_detection is True
         assert state.siren_active is True
         assert state.white_light_active is True
+        assert state.ptz.pan is None
+        assert state.ptz.tilt is None
+        assert state.ptz.move_status == "Unknown"
         assert state.presets == []
 
     for method in fake.failures:
@@ -284,7 +273,9 @@ async def test_missing_optional_rpcs_do_not_block_polling(camera_api: Any, speak
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("method", ["speak.factory.instance", "speak.getStatus", "ptz.getPresets"])
+@pytest.mark.parametrize(
+    "method", ["speak.factory.instance", "speak.getStatus", "ptz.getStatus", "ptz.getPresets"]
+)
 @pytest.mark.parametrize("error_kind", ["auth", "permission", "connection", "malformed"])
 async def test_optional_rpc_fallbacks_preserve_other_errors(
     camera_api: Any, method: str, error_kind: str

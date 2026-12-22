@@ -14,7 +14,13 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/pytest -v
 ```
 
-Both components (`open_dahua/` for standalone Python/CLI and `custom_components/dahua_h5a/api/` for Home Assistant) have **zero third-party runtime dependencies** (stdlib `asyncio` only). Please keep both copies of the core protocol/client modules in sync when modifying API methods.
+The library and CLI live in `custom_components/dahua_h5a/api/`. `pyproject.toml` packages that folder as `open_dahua`, so Home Assistant and standalone users run the same source and there is no second copy to update. The editable install above is required for `import open_dahua` to work from a checkout.
+
+Code in `api/` must:
+
+- use **relative imports** (`from .models import ...`), because `open_dahua` is not installed inside Home Assistant;
+- not import Home Assistant or the rest of the integration;
+- have **zero third-party runtime dependencies** (stdlib `asyncio` only).
 
 ---
 
